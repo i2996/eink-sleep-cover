@@ -108,6 +108,7 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, v -> RemoteKeys.setEnabled(this@MainActivity, v) }
         }
         findViewById<Button>(R.id.btnLearnKey).setOnClickListener { learnKey() }
+        findViewById<Button>(R.id.btnVolumeKeys).setOnClickListener { setupVolumeKeys() }
         findViewById<Button>(R.id.btnRefreshSpeed).apply {
             fun label() = "새로고침 속도: ${RemoteKeys.REFRESH_SPEEDS[RemoteKeys.refreshSpeed(this@MainActivity)].first} (눌러서 바꾸기)"
             text = label()
@@ -275,6 +276,50 @@ class MainActivity : Activity() {
             }
             moved
         }
+    }
+
+    /**
+     * 볼륨 키 페이지 넘김을 이 앱이 맡는다.
+     * 리모컨 때문에 키를 가로채는 동안 기기(Boox) 자체의 볼륨 키 페이지 넘김과 겹치면
+     * 페이지가 끝없이 넘어가므로, 기기 쪽 기능은 끄고 이 앱이 처리하게 한다.
+     */
+    private fun setupVolumeKeys() {
+        val down = android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+        val up = android.view.KeyEvent.KEYCODE_VOLUME_UP
+        val choices = arrayOf("볼륨 아래 = 다음, 볼륨 위 = 이전", "볼륨 위 = 다음, 볼륨 아래 = 이전", "볼륨 키 설정 지우기")
+        AlertDialog.Builder(this)
+            .setTitle("볼륨 키로 페이지 넘기기")
+            .setItems(choices) { _, i ->
+                when (i) {
+                    0, 1 -> {
+                        val next = if (i == 0) down else up
+                        val prev = if (i == 0) up else down
+                        RemoteKeys.put(this, next, RemoteKeys.Binding(RemoteKeys.Action.NEXT))
+                        RemoteKeys.put(this, prev, RemoteKeys.Binding(RemoteKeys.Action.PREV))
+                        if (!RemoteKeys.enabled(this)) {
+                            RemoteKeys.setEnabled(this, true)
+                            findViewById<CheckBox>(R.id.chkRemote).isChecked = true
+                        }
+                        showKeys()
+                        AlertDialog.Builder(this)
+                            .setTitle("하나만 더 해 주세요")
+                            .setMessage(
+                                "기기나 독서 앱에 있는 ‘볼륨 키로 페이지 넘기기’ 기능은 꺼 주세요.\n\n" +
+                                    "둘 다 켜 두면 페이지가 두 장씩 넘어가거나 끝없이 넘어갈 수 있어요. " +
+                                    "이제 볼륨 키 페이지 넘김은 이 앱이 해요 (독서 앱 안에서만, 다른 곳에선 원래 볼륨)."
+                            )
+                            .setPositiveButton("알겠어요", null)
+                            .show()
+                    }
+                    else -> {
+                        RemoteKeys.remove(this, down)
+                        RemoteKeys.remove(this, up)
+                        showKeys()
+                    }
+                }
+            }
+            .setNegativeButton("취소", null)
+            .show()
     }
 
     private fun chooseAction(code: Int) {

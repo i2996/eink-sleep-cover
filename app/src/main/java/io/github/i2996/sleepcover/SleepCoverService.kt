@@ -72,6 +72,8 @@ class SleepCoverService : AccessibilityService() {
     private var working = false
 
     private var foregroundPkg: String? = null
+    private var lastKeyCode = 0
+    private var lastKeyAt = 0L
 
     @Volatile
     private var failedTitle: String? = null
@@ -137,7 +139,14 @@ class SleepCoverService : AccessibilityService() {
             } ?: foregroundPkg ?: return false
             if (fg !in Prefs.readers(this)) return false
         }
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) perform(binding)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            // 같은 키가 0.2초 안에 또 들어오면 (기기 쪽과 겹쳐 되풀이되는 경우) 무시한다.
+            val now = SystemClock.uptimeMillis()
+            if (code == lastKeyCode && now - lastKeyAt < 200) return true
+            lastKeyCode = code
+            lastKeyAt = now
+            perform(binding)
+        }
         return true
     }
 

@@ -35,9 +35,19 @@ object RemoteKeys {
     /** 배우기 모드: 앱 화면이 리모컨 버튼을 기다리는 중이면 여기로 키 코드를 넘긴다. */
     @Volatile
     var learner: ((Int) -> Unit)? = null
+        set(v) {
+            field = v
+            SleepCoverService.refreshKeyFilter()
+        }
 
     fun enabled(c: Context) = sp(c).getBoolean("remoteOn", true)
-    fun setEnabled(c: Context, v: Boolean) = sp(c).edit().putBoolean("remoteOn", v).apply()
+    fun setEnabled(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean("remoteOn", v).apply()
+        SleepCoverService.refreshKeyFilter()
+    }
+
+    /** 키 신호를 가로챌 필요가 있는지: 리모컨 기능이 켜져 있고 설정한 버튼이 있거나, 버튼 배우는 중. */
+    fun needsKeyFilter(c: Context) = learner != null || (enabled(c) && map(c).isNotEmpty())
 
     /** 새로고침 속도: 이름과 검정/하양 한 단계 시간(ms). */
     val REFRESH_SPEEDS = listOf("빠르게" to 250L, "보통" to 400L, "확실하게" to 700L)
@@ -60,13 +70,15 @@ object RemoteKeys {
 
     fun remove(c: Context, keyCode: Int) = save(c, map(c) - keyCode)
 
-    private fun save(c: Context, m: Map<Int, Binding>) =
+    private fun save(c: Context, m: Map<Int, Binding>) {
         sp(c).edit().putString(
             "keymap",
             m.entries.joinToString(";") { (k, b) ->
                 if (b.pkg.isEmpty()) "$k=${b.action.name}" else "$k=${b.action.name}|${b.pkg}"
             },
         ).apply()
+        SleepCoverService.refreshKeyFilter()
+    }
 
     fun label(c: Context, b: Binding): String {
         if (b.action != Action.LAUNCH_APP) return b.action.label

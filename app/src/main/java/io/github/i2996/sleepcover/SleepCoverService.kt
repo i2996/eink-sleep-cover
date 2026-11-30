@@ -1,6 +1,7 @@
 package io.github.i2996.sleepcover
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Color
@@ -26,6 +27,37 @@ import android.widget.Toast
  * - 한 번 적용하면 그 책 화면을 떠날 때(서재·다른 앱으로 이동)까지 다시 바꾸지 않는다.
  */
 class SleepCoverService : AccessibilityService() {
+    companion object {
+        @Volatile
+        private var instance: SleepCoverService? = null
+
+        /** 리모컨 설정이 바뀌면 키 가로채기를 켜거나 끈다 (앱 화면에서 호출). */
+        fun refreshKeyFilter() {
+            val s = instance ?: return
+            s.main.post { s.updateKeyFilter() }
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        updateKeyFilter()
+    }
+
+    /**
+     * 키 신호 가로채기는 필요할 때만 켠다.
+     * 늘 켜 두면 Boox(팔마2)의 볼륨 키 페이지 넘김과 충돌해 페이지가 끝없이 넘어가는 일이 있었다.
+     */
+    private fun updateKeyFilter() {
+        val info = serviceInfo ?: return
+        val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        val want = RemoteKeys.needsKeyFilter(this)
+        val has = info.flags and flag != 0
+        if (want == has) return
+        info.flags = if (want) info.flags or flag else info.flags and flag.inv()
+        serviceInfo = info
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private var scanScheduled = false
     private var currentPkg: String? = null
@@ -400,6 +432,7 @@ class SleepCoverService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }

@@ -47,7 +47,13 @@ object RemoteKeys {
     }
 
     /** 키 신호를 가로챌 필요가 있는지: 리모컨 기능이 켜져 있고 설정한 버튼이 있거나, 버튼 배우는 중. */
-    fun needsKeyFilter(c: Context) = learner != null || (enabled(c) && map(c).isNotEmpty())
+    fun needsKeyFilter(c: Context, readerInFront: Boolean): Boolean {
+        if (learner != null) return true
+        if (!enabled(c)) return false
+        val m = map(c)
+        // 어디서든 쓰는 버튼이 있으면 항상, 아니면 독서 앱이 앞에 있을 때만 가로챈다.
+        return m.values.any { it.anywhere } || (readerInFront && m.isNotEmpty())
+    }
 
     /** 새로고침 속도: 이름과 검정/하양 한 단계 시간(ms). */
     val REFRESH_SPEEDS = listOf("빠르게" to 250L, "보통" to 400L, "확실하게" to 700L)

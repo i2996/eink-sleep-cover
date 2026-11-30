@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Color
+import android.media.AudioManager
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.view.View
@@ -51,7 +52,7 @@ class SleepCoverService : AccessibilityService() {
     private fun updateKeyFilter() {
         val info = serviceInfo ?: return
         val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        val want = RemoteKeys.needsKeyFilter(this)
+        val want = RemoteKeys.needsKeyFilter(this, foregroundPkg in Prefs.readers(this))
         val has = info.flags and flag != 0
         if (want == has) return
         info.flags = if (want) info.flags or flag else info.flags and flag.inv()
@@ -96,7 +97,10 @@ class SleepCoverService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val cls = event.className?.toString()
             // 리모컨 버튼은 지금 앞에 떠 있는 앱이 독서 앱일 때만 바꾼다.
-            if (!isOverlay(pkg) || pkg == packageName) foregroundPkg = pkg
+            if ((!isOverlay(pkg) || pkg == packageName) && foregroundPkg != pkg) {
+                foregroundPkg = pkg
+                updateKeyFilter()
+            }
             if (!isReader) {
                 if (!isOverlay(pkg)) unlock()
                 return
@@ -129,15 +133,30 @@ class SleepCoverService : AccessibilityService() {
             return true
         }
         if (!RemoteKeys.enabled(this)) return false
-        val binding = RemoteKeys.map(this)[code] ?: return false
-        if (!binding.anywhere) {
+        val isVolume = code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
+        var binding = RemoteKeys.map(this)[code]
+        if (binding != null && !binding.anywhere) {
             // 지금 화면의 앱을 직접 확인하고, 안 되면 마지막으로 본 앞쪽 앱을 쓴다.
             val fg = try {
                 rootInActiveWindow?.packageName?.toString()
             } catch (e: Exception) {
                 null
-            } ?: foregroundPkg ?: return false
-            if (fg !in Prefs.readers(this)) return false
+            } ?: foregroundPkg
+            if (fg == null || fg !in Prefs.readers(this)) binding = null
+        }
+        if (binding == null) {
+            if (!isVolume) return false
+            // 볼륨 키를 기기로 돌려보내면 Boox·독서 앱의 볼륨 키 넘김과 겹쳐 끝없이 넘어가는 일이 있어,
+            // 가로채는 동안에는 돌려보내지 않고 이 앱이 직접 소리를 조절한다.
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                val am = getSystemService(AUDIO_SERVICE) as AudioManager
+                am.adjustSuggestedStreamVolume(
+                    if (code == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                    AudioManager.USE_DEFAULT_STREAM_TYPE,
+                    AudioManager.FLAG_SHOW_UI,
+                )
+            }
+            return true
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             // 같은 키가 0.2초 안에 또 들어오면 (기기 쪽과 겹쳐 되풀이되는 경우) 무시한다.

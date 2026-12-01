@@ -210,6 +210,13 @@
             android:textSize="14sp" />
 
         <Button
+            android:id="@+id/btnVolumeStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <Button
             android:id="@+id/btnLearnKey"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

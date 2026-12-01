@@ -18,6 +18,22 @@ object Prefs {
     private fun sp(c: Context): SharedPreferences =
         c.applicationContext.getSharedPreferences("sleepcover", Context.MODE_PRIVATE)
 
+    fun isBoox(): Boolean =
+        listOf(Build.MANUFACTURER, Build.BRAND).any {
+            it?.contains("onyx", ignoreCase = true) == true || it?.contains("boox", ignoreCase = true) == true
+        }
+
+    /** Boox에서 볼륨 키로 페이지 넘기는 방식 (방향 × 넘기기/탭). */
+    val VOLUME_STYLES = listOf(
+        "볼륨 아래 = 다음 (넘기기)",
+        "볼륨 위 = 다음 (넘기기)",
+        "볼륨 아래 = 다음 (탭)",
+        "볼륨 위 = 다음 (탭)",
+    )
+
+    fun volumeStyle(c: Context) = sp(c).getInt("volumeStyle", 0).coerceIn(0, VOLUME_STYLES.size - 1)
+    fun setVolumeStyle(c: Context, v: Int) = sp(c).edit().putInt("volumeStyle", v).apply()
+
     fun isCrema(): Boolean =
         listOf(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.PRODUCT, Build.DEVICE)
             .any { it?.contains("crema", ignoreCase = true) == true }

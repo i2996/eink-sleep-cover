@@ -108,6 +108,18 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, v -> RemoteKeys.setEnabled(this@MainActivity, v) }
         }
         findViewById<Button>(R.id.btnLearnKey).setOnClickListener { learnKey() }
+        // Boox(팔마2): 볼륨 키 페이지 넘김을 이 앱이 맡으므로 방향·방식을 고르게 한다.
+        findViewById<Button>(R.id.btnVolumeStyle).apply {
+            if (Prefs.isBoox()) {
+                visibility = View.VISIBLE
+                fun label() = "볼륨 키 (책 읽을 때): ${Prefs.VOLUME_STYLES[Prefs.volumeStyle(this@MainActivity)]} · 눌러서 바꾸기"
+                text = label()
+                setOnClickListener {
+                    Prefs.setVolumeStyle(this@MainActivity, (Prefs.volumeStyle(this@MainActivity) + 1) % Prefs.VOLUME_STYLES.size)
+                    text = label()
+                }
+            }
+        }
         findViewById<Button>(R.id.btnRefreshSpeed).apply {
             fun label() = "새로고침 속도: ${RemoteKeys.REFRESH_SPEEDS[RemoteKeys.refreshSpeed(this@MainActivity)].first} (눌러서 바꾸기)"
             text = label()

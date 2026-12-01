@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Color
+import android.hardware.input.InputManager
 import android.media.AudioManager
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -39,9 +40,17 @@ class SleepCoverService : AccessibilityService() {
         }
     }
 
+    // 리모컨이 연결·해제되면 키 가로채기를 다시 판단한다.
+    private val inputListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = updateKeyFilter()
+        override fun onInputDeviceRemoved(deviceId: Int) = updateKeyFilter()
+        override fun onInputDeviceChanged(deviceId: Int) = updateKeyFilter()
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        (getSystemService(INPUT_SERVICE) as InputManager).registerInputDeviceListener(inputListener, main)
         updateKeyFilter()
     }
 
@@ -481,6 +490,10 @@ class SleepCoverService : AccessibilityService() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        try {
+            (getSystemService(INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(inputListener)
+        } catch (e: Exception) {
+        }
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }

@@ -205,6 +205,10 @@ class MainActivity : Activity() {
             append("기기: $device · 버전 #${Updater.currentVersion(this@MainActivity)}\n")
             append(if (storage) "✓ 저장 권한 있음\n" else "✗ 저장 권한 필요\n")
             append(if (a11y) "✓ 접근성 서비스 켜짐" else "✗ 접근성 서비스 꺼짐 (자동 감지 안 됨)")
+            append(
+                if (RemoteKeys.externalKeyDeviceConnected(this@MainActivity)) "\n✓ 리모컨 연결됨 (리모컨 버튼 동작)"
+                else "\n리모컨 연결 안 됨 (키를 건드리지 않음)"
+            )
         }
         btnStorage.text = if (storage) "1. 저장 권한 ✓" else "1. 저장 권한 허용하기"
         findViewById<Button>(R.id.btnAppInfo).visibility = if (a11y) View.GONE else View.VISIBLE

@@ -1,6 +1,9 @@
 package io.github.i2996.sleepcover
 
 import android.content.Context
+import android.hardware.input.InputManager
+import android.os.Build
+import android.view.InputDevice
 import android.hardware.display.DisplayManager
 import android.util.DisplayMetrics
 import android.view.Display
@@ -50,9 +53,24 @@ object RemoteKeys {
     fun needsKeyFilter(c: Context, readerInFront: Boolean): Boolean {
         if (learner != null) return true
         if (!enabled(c)) return false
+        // 리모컨(외부 키보드·게임패드)이 연결돼 있을 때만 가로챈다.
+        // 연결이 없으면 키를 전혀 건드리지 않아, 기기 볼륨 키가 원래대로 동작한다 (팔마2 무한 넘김 방지).
+        if (!externalKeyDeviceConnected(c)) return false
         val m = map(c)
         // 어디서든 쓰는 버튼이 있으면 항상, 아니면 독서 앱이 앞에 있을 때만 가로챈다.
         return m.values.any { it.anywhere } || (readerInFront && m.isNotEmpty())
+    }
+
+    /** 블루투스·USB로 연결된 외부 키 입력 장치(리모컨, 키보드, 게임패드)가 있는지. */
+    fun externalKeyDeviceConnected(c: Context): Boolean {
+        val im = c.getSystemService(Context.INPUT_SERVICE) as InputManager
+        return im.inputDeviceIds.any { id ->
+            val d = im.getInputDevice(id) ?: return@any false
+            if (d.isVirtual) return@any false
+            val external = if (Build.VERSION.SDK_INT >= 29) d.isExternal else d.name?.contains("gpio", true) != true
+            val keys = d.sources and (InputDevice.SOURCE_KEYBOARD or InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_DPAD) != 0
+            external && keys
+        }
     }
 
     /** 새로고침 속도: 이름과 검정/하양 한 단계 시간(ms). */

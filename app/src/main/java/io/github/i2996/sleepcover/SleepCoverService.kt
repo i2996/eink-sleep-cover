@@ -186,6 +186,10 @@ class SleepCoverService : AccessibilityService() {
         val w = dm.first.toFloat()
         val h = dm.second.toFloat()
         when (binding.action) {
+            RemoteKeys.Action.NEXT -> tap(w * 0.85f, h * 0.5f)
+            RemoteKeys.Action.PREV -> tap(w * 0.15f, h * 0.5f)
+            RemoteKeys.Action.SWIPE_NEXT -> swipe(w * 0.8f, h * 0.5f, w * 0.2f, h * 0.5f)
+            RemoteKeys.Action.SWIPE_PREV -> swipe(w * 0.2f, h * 0.5f, w * 0.8f, h * 0.5f)
             RemoteKeys.Action.LAUNCH_APP -> {
                 val i = packageManager.getLaunchIntentForPackage(binding.pkg)
                 if (i == null) {

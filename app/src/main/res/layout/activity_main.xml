@@ -210,12 +210,6 @@
             android:textSize="14sp" />
 
         <Button
-            android:id="@+id/btnVolumeKeys"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="볼륨 키로 페이지 넘기기 (이 앱이 맡기)" />
-
-        <Button
             android:id="@+id/btnLearnKey"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

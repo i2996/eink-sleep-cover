@@ -5,7 +5,6 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Color
-import android.media.AudioManager
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.view.View
@@ -52,7 +51,8 @@ class SleepCoverService : AccessibilityService() {
     private fun updateKeyFilter() {
         val info = serviceInfo ?: return
         val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        val want = RemoteKeys.needsKeyFilter(this, foregroundPkg in Prefs.readers(this))
+        val want = RemoteKeys.needsKeyFilter(this, foregroundPkg in Prefs.readers(this)) &&
+            SystemClock.uptimeMillis() >= filterPausedUntil
         val has = info.flags and flag != 0
         if (want == has) return
         info.flags = if (want) info.flags or flag else info.flags and flag.inv()
@@ -60,6 +60,17 @@ class SleepCoverService : AccessibilityService() {
     }
 
     private val main = Handler(Looper.getMainLooper())
+
+    // 볼륨 키를 누른 뒤 잠깐 키 가로채기를 쉬는 시각
+    private var filterPausedUntil = 0L
+    private var lastVolumeCode = 0
+    private var lastVolumeAt = 0L
+
+    private fun pauseKeyFilter(ms: Long) {
+        filterPausedUntil = SystemClock.uptimeMillis() + ms
+        main.post { updateKeyFilter() }
+        main.postDelayed({ updateKeyFilter() }, ms + 50)
+    }
     private var scanScheduled = false
     private var currentPkg: String? = null
     private var currentActivity: String? = null
@@ -146,17 +157,18 @@ class SleepCoverService : AccessibilityService() {
         }
         if (binding == null) {
             if (!isVolume) return false
-            // 볼륨 키를 기기로 돌려보내면 Boox·독서 앱의 볼륨 키 넘김과 겹쳐 끝없이 넘어가는 일이 있어,
-            // 가로채는 동안에는 돌려보내지 않고 이 앱이 직접 소리를 조절한다.
+            // 볼륨 키는 기기·독서 앱이 원래대로 처리하게 돌려보낸다.
+            // 단, 키를 가로채는 중에 돌려보내면 팔마2에서 같은 키가 끝없이 되풀이되는 일이 있어서
+            // (1) 되풀이되는 키는 막고 (2) 누른 뒤 3초 동안은 키 가로채기 자체를 쉰다.
             if (event.action == KeyEvent.ACTION_DOWN) {
-                val am = getSystemService(AUDIO_SERVICE) as AudioManager
-                am.adjustSuggestedStreamVolume(
-                    if (code == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
-                    AudioManager.USE_DEFAULT_STREAM_TYPE,
-                    AudioManager.FLAG_SHOW_UI,
-                )
+                val now = SystemClock.uptimeMillis()
+                val repeated = event.repeatCount > 0 || (code == lastVolumeCode && now - lastVolumeAt < 300)
+                lastVolumeCode = code
+                lastVolumeAt = now
+                if (repeated) return true
+                pauseKeyFilter(3000)
             }
-            return true
+            return false
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             // 같은 키가 0.2초 안에 또 들어오면 (기기 쪽과 겹쳐 되풀이되는 경우) 무시한다.
@@ -186,11 +198,7 @@ class SleepCoverService : AccessibilityService() {
                     }
                 }
             }
-            RemoteKeys.Action.NEXT -> tap(w * 0.85f, h * 0.5f)
-            RemoteKeys.Action.PREV -> tap(w * 0.15f, h * 0.5f)
             RemoteKeys.Action.MENU -> tap(w * 0.5f, h * 0.5f)
-            RemoteKeys.Action.SWIPE_NEXT -> swipe(w * 0.8f, h * 0.5f, w * 0.2f, h * 0.5f)
-            RemoteKeys.Action.SWIPE_PREV -> swipe(w * 0.2f, h * 0.5f, w * 0.8f, h * 0.5f)
             RemoteKeys.Action.SCROLL_DOWN -> swipe(w * 0.5f, h * 0.7f, w * 0.5f, h * 0.3f)
             RemoteKeys.Action.SCROLL_UP -> swipe(w * 0.5f, h * 0.3f, w * 0.5f, h * 0.7f)
             RemoteKeys.Action.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)

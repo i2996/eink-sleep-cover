@@ -9,10 +9,6 @@ import android.view.KeyEvent
 /** 리모컨 버튼(키 코드) → 동작 연결. */
 object RemoteKeys {
     enum class Action(val label: String) {
-        NEXT("다음 페이지 (오른쪽 탭)"),
-        PREV("이전 페이지 (왼쪽 탭)"),
-        SWIPE_NEXT("다음 페이지 (왼쪽으로 넘기기)"),
-        SWIPE_PREV("이전 페이지 (오른쪽으로 넘기기)"),
         SCROLL_DOWN("아래로 스크롤"),
         SCROLL_UP("위로 스크롤"),
         MENU("메뉴 열기 (가운데 탭)"),
